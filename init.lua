@@ -188,11 +188,46 @@ function GetVehicleModel(vehicle)
     return vehicle:Model():Type().value
 end
 
+local function Norm(s)
+    return (s:lower():gsub("[%s%p]", ""))
+end
+
+function ShortenName(name, man, model)
+    local quoted = name:match('"(.-)"') or name:match("“(.-)”")
+    if quoted and quoted ~= "" then return quoted end
+
+    local base = Norm(man .. model)
+    local words = {}
+    for w in name:gmatch("%S+") do
+        local n = Norm(w)
+        if n ~= "" and not base:find(n, 1, true) then
+            words[#words + 1] = w
+        end
+    end
+    if #words == 0 then return name end
+
+    return table.concat(words, " ")
+end
+
+function GetVehicleVariant(vehicle)
+    local ok, name = pcall(function()
+        return Game.GetLocalizedTextByKey(vehicle:DisplayName())
+    end)
+    if ok and name and name ~= "" then
+        local variant = ShortenName(name, GetVehicleMan(vehicle), GetVehicleModel(vehicle))
+        return variant
+    end
+
+    local id = vehicle:GetID()
+    return "id:" .. tostring(id.hash) .. ":" .. tostring(id.length)
+end
+
 function SetGlobalPreset()
     local gKey = ("global_preset")
     local gPreset = {
         ["man"] = "global",
         ["model"] = "n/a",
+        ["variant"] = "n/a",
         ["preset"] = GetCurrentPreset()
     }
 
@@ -206,10 +241,12 @@ function AddVehiclePreset()
 
     local vehMan = GetVehicleMan(vehicle)
     local vehModel = GetVehicleModel(vehicle)
-    local vehKey = (vehMan .. vehModel)
+    local vehVariant = GetVehicleVariant(vehicle)
+    local vehKey = (vehMan .. vehModel .. vehVariant)
     local vehPreset = {
         ["man"] = vehMan,
         ["model"] = vehModel,
+        ["variant"] = vehVariant,
         ["preset"] = GetCurrentPreset()
     }
 
@@ -236,7 +273,8 @@ function GetVehiclePreset(vehicle)
 
     local vehMan = GetVehicleMan(vehicle)
     local vehModel = GetVehicleModel(vehicle)
-    local vehKey = (vehMan .. vehModel)
+    local vehVariant = GetVehicleVariant(vehicle)
+    local vehKey = (vehMan .. vehModel .. vehVariant)
     local vehPreset = Config.data.perCarPresets[vehKey]
     if vehPreset then
         --catch error?
@@ -488,7 +526,7 @@ function BetterVehicleFirstPerson:New()
             return
         end
 
-        ImGui.PushStyleVar(ImGuiStyleVar.WindowMinSize, 300, 40)
+        ImGui.PushStyleVar(ImGuiStyleVar.WindowMinSize, 500, 40)
         ImGui.PushStyleColor(ImGuiCol.Border, 0, 0, 0, 0)
         ImGui.PushStyleColor(ImGuiCol.TitleBg, 0, 0, 0, 0.8)
         ImGui.PushStyleColor(ImGuiCol.TitleBgActive, 0, 0, 0, 0.8)
@@ -657,7 +695,7 @@ function BetterVehicleFirstPerson:New()
 
             -- Presets manager
             if curVehicle then
-                local carName = GetVehicleMan(curVehicle) .. " " .. GetVehicleModel(curVehicle)
+                local carName = GetVehicleMan(curVehicle) .. " " .. GetVehicleModel(curVehicle) .. " " .. GetVehicleVariant(curVehicle)
 
                 -- "You're driving %CarName%" message
                 ImGui.Text(" You're driving ")
@@ -692,7 +730,7 @@ function BetterVehicleFirstPerson:New()
                 ImGui.Separator()
                 ImGui.Text("")
 
-                ImGui.BeginChild("percarpresets", 500, 300)
+                ImGui.BeginChild("percarpresets", 700, 300)
                 -- Preset list
                 for i, pr in pairs(Config.data.perCarPresets) do
                     if pr.man ~= "global" then
@@ -721,7 +759,7 @@ function BetterVehicleFirstPerson:New()
                         ImGui.PushStyleColor(ImGuiCol.ButtonHovered, 0.70, 0.20, 0.30, 1.0)
                         ImGui.PushStyleColor(ImGuiCol.ButtonActive, 0.70, 0.20, 0.30, 0.5)
                         if ImGui.Button(" Delete ") then
-                            DeletePreset((pr.man .. pr.model))
+                            DeletePreset((pr.man .. pr.model .. pr.variant))
                         end
                         ImGui.PopStyleColor(3)
                         ImGui.PopID()
@@ -731,7 +769,7 @@ function BetterVehicleFirstPerson:New()
                         if isSamePreset then
                             ImGui.PushStyleColor(ImGuiCol.Text, 0.1, 0.7, 0.2, 1)
                         end
-                        ImGui.Text(pr.man .. " " .. pr.model)
+                        ImGui.Text(pr.man .. " " .. pr.model .. " " .. pr.variant)
                         if isSamePreset then
                             ImGui.PopStyleColor()
                         end
